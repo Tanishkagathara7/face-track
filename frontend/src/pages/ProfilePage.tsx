@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRightStartOnRectangleIcon } from '@heroicons/react/24/outline';
+import { ArrowRightStartOnRectangleIcon, CameraIcon } from '@heroicons/react/24/outline';
 import { addDays, startOfISOWeek } from 'date-fns';
 import { Link, useLocation } from 'react-router';
 import { OwnAttendance } from '@/components/records/OwnAttendance';
@@ -203,14 +203,23 @@ function ProfileContent() {
         title={profile.name}
         description={t('Your attendance and account')}
         actions={
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => void logout()}
-            leftIcon={<ArrowRightStartOnRectangleIcon className="h-5 w-5" aria-hidden="true" />}
-          >
-            {t('Sign out')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/clock-in"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary-600 px-4 text-sm font-medium text-white transition-colors hover:bg-primary-700"
+            >
+              <CameraIcon className="h-5 w-5" aria-hidden="true" />
+              {t('Clock in / out')}
+            </Link>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void logout()}
+              leftIcon={<ArrowRightStartOnRectangleIcon className="h-5 w-5" aria-hidden="true" />}
+            >
+              {t('Sign out')}
+            </Button>
+          </div>
         }
       />
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">

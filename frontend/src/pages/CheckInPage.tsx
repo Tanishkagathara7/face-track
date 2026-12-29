@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeftIcon,
   ArrowPathIcon,
   ArrowRightEndOnRectangleIcon,
   ArrowRightStartOnRectangleIcon,
 } from '@heroicons/react/24/outline';
+import { Link } from 'react-router';
 import { StatusMessage, StatusPanel } from '@/components/attendance/StatusMessage';
 import { CameraView } from '@/components/camera/CameraView';
 import type { CameraViewHandle } from '@/components/camera/CameraView';
@@ -15,6 +17,7 @@ import { useCheckIn } from '@/hooks/useCheckIn';
 import { devicesApi } from '@/services/devices';
 import { useAuthStore } from '@/stores/authStore';
 import type { CheckType } from '@/types/attendance';
+import { OPERATOR_ROLES } from '@/types/roles';
 import { translate as t } from '@/i18n';
 
 const SUCCESS_DISPLAY_MS = 5_000;
@@ -61,8 +64,22 @@ function KioskAction({ type, label, isPrimary, isPending, disabled, onPress }: K
 export function CheckInPage() {
   const session = useAuthStore((state) => state.session);
   const logout = useAuthStore((state) => state.logout);
+  const isDevice = session?.kind === 'device';
   const device = session?.kind === 'device' ? session.device : null;
-  const [settings, setSettings] = useState(device?.settings ?? null);
+  const user = session?.kind === 'user' ? session.user : null;
+  const backHref =
+    user !== null && OPERATOR_ROLES.includes(user.role) ? '/admin' : '/profile';
+  const [settings, setSettings] = useState(
+    device?.settings ??
+      (user !== null
+        ? {
+            allow_check_in: true,
+            allow_check_out: true,
+            default_mode: 'check_in' as const,
+            camera_facing: 'user' as const,
+          }
+        : null)
+  );
   const [pendingType, setPendingType] = useState<CheckType>('check_in');
   const [captureError, setCaptureError] = useState<string | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -75,13 +92,14 @@ export function CheckInPage() {
   }, [reset]);
 
   useEffect(() => {
+    if (!isDevice) return;
     const heartbeat = async () => {
       setSettings(await devicesApi.heartbeat());
     };
     void heartbeat().catch(() => undefined);
     const interval = window.setInterval(() => void heartbeat().catch(() => undefined), 60_000);
     return () => window.clearInterval(interval);
-  }, []);
+  }, [isDevice]);
 
   // Whatever happened to the last person must not greet the next one.
   useEffect(() => {
@@ -126,16 +144,26 @@ export function CheckInPage() {
       <header className="flex items-center gap-3 px-4 py-3 sm:px-8 sm:py-5 landscape:col-start-2 landscape:row-start-1 [@media(max-height:500px)]:py-2">
         <BrandMark className="h-9 w-9 shrink-0" />
         <h1 className="min-w-0 flex-1 truncate text-lg font-medium">
-          {device?.name ?? 'FaceLogix'}
+          {device?.name ?? t('Clock in & out')}
         </h1>
         <LanguageSwitcher compact inverted />
-        <button
-          type="button"
-          onClick={() => setIsSigningOut(true)}
-          className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-medium text-gray-300 hover:text-white"
-        >
-          {t('Sign out')}
-        </button>
+        {isDevice ? (
+          <button
+            type="button"
+            onClick={() => setIsSigningOut(true)}
+            className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-medium text-gray-300 hover:text-white"
+          >
+            {t('Sign out')}
+          </button>
+        ) : (
+          <Link
+            to={backHref}
+            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-gray-300 hover:text-white"
+          >
+            <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
+            {t('Back')}
+          </Link>
+        )}
       </header>
 
       <section

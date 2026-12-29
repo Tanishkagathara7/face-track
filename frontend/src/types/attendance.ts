@@ -10,6 +10,7 @@ export type CheckStatus =
   | 'low_quality'
   | 'no_face_detected'
   | 'ambiguous_face'
+  | 'identity_mismatch'
   | 'already_checked_in'
   | 'not_checked_in'
   | 'already_checked_out';
@@ -21,6 +22,7 @@ export type BackendCheckStatus =
   | 'unscheduled'
   | 'unknown_user'
   | 'ambiguous_face'
+  | 'identity_mismatch'
   | 'invalid_image'
   | 'spoof_detected'
   | 'multiple_faces'

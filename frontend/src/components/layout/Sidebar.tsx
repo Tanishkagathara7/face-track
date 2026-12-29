@@ -3,6 +3,7 @@ import { NavLink } from 'react-router';
 import {
   BuildingOffice2Icon,
   CalendarDaysIcon,
+  CameraIcon,
   ChartBarIcon,
   ClipboardDocumentListIcon,
   ClockIcon,
@@ -33,6 +34,7 @@ const navigation: NavGroup[] = [
   {
     items: [
       { name: 'Dashboard', href: '/admin', icon: HomeIcon },
+      { name: 'Clock in', href: '/clock-in', icon: CameraIcon },
       { name: 'Attendance', href: '/admin/attendance', icon: ClipboardDocumentListIcon },
       { name: 'Reports', href: '/admin/reports', icon: ChartBarIcon },
     ],

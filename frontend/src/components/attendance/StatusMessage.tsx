@@ -95,6 +95,11 @@ const failures: Record<FailureStatus, { tone: Tone; title: string; guidance: str
     title: 'Matched more than one person',
     guidance: 'Ask an administrator to check your face enrollment.',
   },
+  identity_mismatch: {
+    tone: 'danger',
+    title: 'Different person detected',
+    guidance: 'This face does not match your signed-in account. Please scan your own face.',
+  },
   spoof_detected: {
     tone: 'danger',
     title: 'Could not confirm a live person',

@@ -7,7 +7,7 @@ import {
   runsOn,
   toAttendedDays,
   type AttendedDay,
-} from '@/components/records/ownAttendance';
+} from '@/components/records/ownAttendanceData';
 import { shiftDay } from '@/components/records/format';
 import { useMinuteClock } from '@/components/records/useMinuteClock';
 import { AttendanceStatusBadge } from '@/components/ui/Badge';

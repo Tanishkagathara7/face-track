@@ -79,6 +79,7 @@ export default function App() {
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
       <Route path="/kiosk" element={<KioskRoute><CheckInPage /></KioskRoute>} />
+      <Route path="/clock-in" element={<HumanRoute><CheckInPage /></HumanRoute>} />
       <Route path="/profile" element={<HumanRoute><ProfilePage /></HumanRoute>} />
       <Route path="/admin" element={<OperatorRoute><DashboardPage /></OperatorRoute>} />
       <Route path="/admin/users" element={<OperatorRoute><UsersPage /></OperatorRoute>} />

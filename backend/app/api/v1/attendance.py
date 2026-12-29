@@ -12,7 +12,6 @@ from app.api.deps import (
     ensure_user_in_scope,
     get_current_identity,
     managed_unit_ids,
-    require_device,
     require_operator,
 )
 from app.api.tenant import load_org, load_user
@@ -117,25 +116,50 @@ async def process_attendance(
     event_type: str,
     request: CheckInRequest,
     db: AsyncSession,
-    device: Device,
+    identity: AuthenticatedIdentity,
     face_client: FaceServiceClient,
 ) -> CheckInResponse:
-    org = await load_org(db, device.org_id)
+    device: Device | None = None
+    actor: User | None = None
+    if identity.kind == "device":
+        device = await db.get(Device, identity.subject_id)
+        if device is None or not device.is_active or device.org_id != identity.org_id:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Device credential is inactive or stale",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+    else:
+        actor = await db.get(User, identity.subject_id)
+        if actor is None or not actor.is_active or actor.org_id != identity.org_id:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User account is inactive or missing",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+    org = await load_org(db, identity.org_id)
     policy = canonical_org_settings(org.settings)
-    device_settings = canonical_device_settings(device.settings)
-    action_enabled = (
-        device_settings.allow_check_in
-        if event_type == "check_in"
-        else device_settings.allow_check_out
-    )
-    if not action_enabled:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "code": "DEVICE_ACTION_DISABLED",
-                "message": f"{event_type.replace('_', '-')} is disabled for this device",
-            },
+    if device is not None:
+        device_settings = canonical_device_settings(device.settings)
+        action_enabled = (
+            device_settings.allow_check_in
+            if event_type == "check_in"
+            else device_settings.allow_check_out
         )
+        if not action_enabled:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "DEVICE_ACTION_DISABLED",
+                    "message": f"{event_type.replace('_', '-')} is disabled for this device",
+                },
+            )
+    audit_meta: dict[str, object] = (
+        {}
+        if actor is None
+        else {"via": "staff_session", "submitted_by_user_id": str(actor.id)}
+    )
     analysis = await analyze_attendance_image(request, face_client)
     if isinstance(analysis, CheckInResponse):
         return analysis
@@ -164,12 +188,13 @@ async def process_attendance(
         db.add(
             AttendanceLog(
                 org_id=org.id,
-                device_id=device.id,
+                device_id=device.id if device is not None else None,
                 schedule_date=attempt_date,
                 ts=event_time,
                 type=event_type,
                 status=attempt_status,
                 confidence_score=identity_match.score or analysis.quality_score,
+                meta=audit_meta,
                 source="face",
             )
         )
@@ -190,6 +215,17 @@ async def process_attendance(
     user = await load_user(db, org.id, identity_match.user_id)
     if not user.is_active:
         raise HTTPException(status_code=404, detail="User not found")
+    if actor is not None and user.id != actor.id:
+        if actor.role not in OPERATOR_ROLES:
+            return CheckInResponse(
+                success=False,
+                status="identity_mismatch",
+                message="Face does not match your signed-in account.",
+                event_time=event_time,
+                confidence_score=identity_match.score,
+            )
+        if actor.role == UserRole.MANAGER.value:
+            await ensure_user_in_scope(db, actor, user)
     user_id = user.id
     user_name = user.name
     schedule = await resolve_schedule_for_event(
@@ -259,7 +295,7 @@ async def process_attendance(
     log = AttendanceLog(
         org_id=org.id,
         user_id=user_id,
-        device_id=device.id,
+        device_id=device.id if device is not None else None,
         unit_id=schedule.unit_id,
         shift_id=schedule.shift_id,
         schedule_date=schedule.schedule_date,
@@ -267,6 +303,7 @@ async def process_attendance(
         type=event_type,
         status=result_status,
         confidence_score=identity_match.score,
+        meta=audit_meta,
         source="face",
     )
     db.add(log)
@@ -293,20 +330,20 @@ async def process_attendance(
 async def check_in(
     request: CheckInRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    device: Annotated[Device, Depends(require_device)],
+    identity: Annotated[AuthenticatedIdentity, Depends(get_current_identity)],
     face_client: Annotated[FaceServiceClient, Depends(get_face_client)],
 ) -> CheckInResponse:
-    return await process_attendance("check_in", request, db, device, face_client)
+    return await process_attendance("check_in", request, db, identity, face_client)
 
 
 @router.post("/check-out", response_model=CheckInResponse)
 async def check_out(
     request: CheckInRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    device: Annotated[Device, Depends(require_device)],
+    identity: Annotated[AuthenticatedIdentity, Depends(get_current_identity)],
     face_client: Annotated[FaceServiceClient, Depends(get_face_client)],
 ) -> CheckInResponse:
-    return await process_attendance("check_out", request, db, device, face_client)
+    return await process_attendance("check_out", request, db, identity, face_client)
 
 async def log_response(db: AsyncSession, log: AttendanceLog) -> AttendanceLogResponse:
     names = (

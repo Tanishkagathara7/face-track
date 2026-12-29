@@ -19,6 +19,7 @@ function transformCheckInResponse(
         status = 'not_recognized';
         break;
       case 'ambiguous_face':
+      case 'identity_mismatch':
       case 'invalid_image':
       case 'spoof_detected':
       case 'multiple_faces':
